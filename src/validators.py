@@ -9,11 +9,9 @@ DAYS_IN_MONTH = {
 
 def is_valid_card(value):
     digits = re.sub(r"[\s-]", "", value)
-    if not digits.isdigit() or not (13 <= len(digits) <= 19):
+    if not digits.isdigit() or not (12 <= len(digits) <= 19):
         return False
-    if digits[0] not in "23456":
-        return False
-    if len(digits) == 13 and not digits.startswith("4"):
+    if digits[0] not in "0123456":
         return False
 
     total = 0
@@ -87,7 +85,7 @@ VALIDATORS = {
 }
 
 
-def is_valid_match(category, text):
+def is_valid_match(category, text, strict=True):
     validator = VALIDATORS.get(category)
     if validator is None:
         return True

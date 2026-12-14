@@ -2,6 +2,7 @@ import re
 from privacy_rules import REGEX_PATTERNS, CATEGORIES_TO_MASK
 from regex_detector import is_empty_cell
 from validators import is_valid_match
+from nlp_detector import nlp, extract_spans_from_doc
 
 
 def mask_email(match):
@@ -28,7 +29,8 @@ def mask_iban(match):
 
 def mask_card(match):
     digits = re.sub(r"[\s-]", "", match.group(0))
-    return f"{digits[:6]}{'*' * (len(digits) - 10)}{digits[-4:]}"
+    hidden_len = max(4, len(digits) - 10)
+    return f"{digits[:6]}{'*' * hidden_len}{digits[-4:]}"
 
 
 def mask_phone(match):
@@ -64,17 +66,22 @@ MASK_FUNCTIONS = {
 }
 
 
-def mask_cell_value(value, column_hint=None, categories_to_mask=CATEGORIES_TO_MASK):
+def mask_cell_regex(value, col_info, categories_to_mask=CATEGORIES_TO_MASK):
     if is_empty_cell(value):
         return value
 
     text = str(value).strip()
 
-    if column_hint == "NAME" and "NAME" in categories_to_mask:
+    if col_info.get("suspicious_header"):
+        return "********"
+
+    if col_info.get("nlp_name_mode") == "full_column" and "NAME" in categories_to_mask:
         return mask_name(text)
-    if column_hint == "BIRTH_DATE" and "BIRTH_DATE" in categories_to_mask:
+
+    if col_info.get("nlp_birth_date_mode") == "full_column" and "BIRTH_DATE" in categories_to_mask:
         return mask_birth_date(text)
 
+    column_hint = col_info.get("column_hint")
     ordered_categories = list(REGEX_PATTERNS.keys())
     if column_hint in REGEX_PATTERNS:
         ordered_categories.remove(column_hint)
@@ -85,13 +92,35 @@ def mask_cell_value(value, column_hint=None, categories_to_mask=CATEGORIES_TO_MA
             continue
         pattern = REGEX_PATTERNS[category]
         mask_fn = MASK_FUNCTIONS[category]
+        strict = column_hint != category
         text = re.sub(
             pattern,
-            lambda m: mask_fn(m) if is_valid_match(category, m.group(0)) else m.group(0),
+            lambda m: mask_fn(m) if is_valid_match(category, m.group(0), strict=strict) else m.group(0),
             text,
         )
 
     return text
+
+
+def apply_nlp_spans_to_series(series, need_name_spans, need_birth_date_spans):
+    values = series.tolist()
+    non_empty_indices = [i for i, v in enumerate(values) if not is_empty_cell(v)]
+    texts = [str(values[i]).strip() for i in non_empty_indices]
+
+    for idx, doc in zip(non_empty_indices, nlp.pipe(texts, batch_size=256)):
+        text = doc.text
+        spans = extract_spans_from_doc(doc)
+        for start, end, category, raw_val in sorted(spans, key=lambda x: x[0], reverse=True):
+            if category == "NAME" and need_name_spans:
+                replacement = mask_name(raw_val)
+            elif category == "BIRTH_DATE" and need_birth_date_spans:
+                replacement = mask_birth_date(raw_val)
+            else:
+                continue
+            text = text[:start] + replacement + text[end:]
+        values[idx] = text
+
+    return values
 
 
 def anonymize_dataframe(df, audit_report, categories_to_mask=CATEGORIES_TO_MASK):
@@ -100,9 +129,17 @@ def anonymize_dataframe(df, audit_report, categories_to_mask=CATEGORIES_TO_MASK)
     for col, info in audit_report.items():
         if not info["has_sensitive_data"]:
             continue
-        hint = info["column_hint"]
+
         masked_df[col] = masked_df[col].apply(
-            lambda val: mask_cell_value(val, hint, categories_to_mask)
+            lambda val: mask_cell_regex(val, info, categories_to_mask)
         )
+
+        need_name_spans = info.get("nlp_name_mode") == "spans" and "NAME" in categories_to_mask
+        need_birth_date_spans = info.get("nlp_birth_date_mode") == "spans" and "BIRTH_DATE" in categories_to_mask
+
+        if need_name_spans or need_birth_date_spans:
+            masked_df[col] = apply_nlp_spans_to_series(
+                masked_df[col], need_name_spans, need_birth_date_spans
+            )
 
     return masked_df
