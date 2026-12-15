@@ -41,14 +41,43 @@ def read_csv_file(path: Path) -> pd.DataFrame:
 
 
 def format_audit_report(audit_report: dict) -> str:
-    column_width = max((len(str(column)) for column in audit_report), default=0)
-    lines = []
+    rows = []
 
     for column, info in audit_report.items():
-        counts = info.get("counts", {})
-        hidden_leak_flag = " [HIDDEN LEAK!]" if info.get("hidden_leak") else ""
+        counts = info.get("counts") or {}
+        warning = "HIDDEN LEAK!" if info.get("hidden_leak") else ""
+
+        if counts:
+            for category, count in counts.items():
+                rows.append((str(column), str(category), str(count), warning))
+        else:
+            rows.append((str(column), "—", "0", warning))
+
+    column_width = max(
+        len("Column"),
+        max((len(row[0]) for row in rows), default=0),
+    )
+    category_width = max(
+        len("Category"),
+        max((len(row[1]) for row in rows), default=0),
+    )
+    count_width = max(
+        len("Count"),
+        max((len(row[2]) for row in rows), default=0),
+    )
+
+    header = (
+        f"{'Column':<{column_width}} | "
+        f"{'Category':<{category_width}} | "
+        f"{'Count':>{count_width}} | Warning"
+    )
+    lines = [header, "-" * len(header)]
+
+    for column, category, count, warning in rows:
         lines.append(
-            f"Column: {str(column):<{column_width}} | Found: {counts}{hidden_leak_flag}"
+            f"{column:<{column_width}} | "
+            f"{category:<{category_width}} | "
+            f"{count:>{count_width}} | {warning}"
         )
 
     return "\n".join(lines)
@@ -79,10 +108,6 @@ class PrivacyLeakApp:
         ttk.Label(
             outer,
             text="Privacy Leak Detector",
-        ).pack(anchor="w")
-        ttk.Label(
-            outer,
-            text="Choose a CSV file, review detected data, and save the masked version.",
         ).pack(anchor="w", pady=(4, 18))
 
         self.drop_area = tk.Label(
