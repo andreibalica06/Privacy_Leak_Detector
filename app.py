@@ -100,7 +100,7 @@ class PrivacyLeakApp:
 
         file_row = ttk.Frame(outer)
         file_row.pack(fill="x", pady=(0, 16))
-        ttk.Button(file_row, text="Choose CSV...", command=self._choose_file).pack(side="left")
+        ttk.Button(file_row, text="Choose CSV", command=self._choose_file).pack(side="left")
         self.file_label = ttk.Label(file_row, text="No file selected")
         self.file_label.pack(side="left", padx=12)
 
@@ -120,14 +120,14 @@ class PrivacyLeakApp:
         self.run_button.pack(side="left")
         self.save_button = ttk.Button(
             button_row,
-            text="Save masked CSV...",
+            text="Save masked CSV",
             command=self._save_result,
             state="disabled",
         )
         self.save_button.pack(side="left", padx=10)
         self.save_audit_button = ttk.Button(
             button_row,
-            text="Save audit CSV...",
+            text="Save audit CSV",
             command=self._save_audit_report,
             state="disabled",
         )
