@@ -19,6 +19,7 @@ if str(SRC_DIR) not in sys.path:
 
 from privacy_rules import CATEGORIES_TO_MASK
 
+
 def read_csv_file(path: Path) -> pd.DataFrame:
     raw_bytes = path.read_bytes()
     last_error = None
@@ -62,31 +63,26 @@ class PrivacyLeakApp:
 
         self.input_path: Path | None = None
         self.masked_df: pd.DataFrame | None = None
+        self.audit_report: dict | None = None
         self.result_queue: queue.Queue = queue.Queue()
         self.category_vars = {
             category: tk.BooleanVar(value=True)
-            for category in sorted(CATEGORIES_TO_MASK)
+            for category in sorted(set(CATEGORIES_TO_MASK) | {"SUSPICIOUS_HEADER"})
         }
 
         self._build_ui()
 
     def _build_ui(self) -> None:
-        style = ttk.Style(self.root)
-        if "vista" in style.theme_names():
-            style.theme_use("vista")
-
         outer = ttk.Frame(self.root, padding=22)
         outer.pack(fill="both", expand=True)
 
         ttk.Label(
             outer,
             text="Privacy Leak Detector",
-            font=("Segoe UI", 22, "bold"),
         ).pack(anchor="w")
         ttk.Label(
             outer,
             text="Choose a CSV file, review detected data, and save the masked version.",
-            font=("Segoe UI", 10),
         ).pack(anchor="w", pady=(4, 18))
 
         self.drop_area = tk.Label(
@@ -95,7 +91,6 @@ class PrivacyLeakApp:
             relief="groove",
             borderwidth=2,
             height=5,
-            font=("Segoe UI", 12),
             background="#f4f7fb",
             foreground="#253858",
         )
@@ -130,6 +125,13 @@ class PrivacyLeakApp:
             state="disabled",
         )
         self.save_button.pack(side="left", padx=10)
+        self.save_audit_button = ttk.Button(
+            button_row,
+            text="Save audit CSV...",
+            command=self._save_audit_report,
+            state="disabled",
+        )
+        self.save_audit_button.pack(side="left")
 
         self.status_var = tk.StringVar(value="Waiting for a CSV file.")
         ttk.Label(outer, textvariable=self.status_var).pack(anchor="w", pady=(0, 8))
@@ -169,9 +171,11 @@ class PrivacyLeakApp:
 
         self.input_path = path
         self.masked_df = None
+        self.audit_report = None
         self.file_label.configure(text=path.name)
         self.status_var.set("File selected. Click 'Analyze and mask'.")
         self.save_button.configure(state="disabled")
+        self.save_audit_button.configure(state="disabled")
         self._set_report("")
 
     def _start_processing(self) -> None:
@@ -188,6 +192,7 @@ class PrivacyLeakApp:
 
         self.run_button.configure(state="disabled")
         self.save_button.configure(state="disabled")
+        self.save_audit_button.configure(state="disabled")
         self.status_var.set("Processing file...")
         self._set_report("")
 
@@ -224,12 +229,14 @@ class PrivacyLeakApp:
             messagebox.showerror("Processing error", str(result[1]))
             return
 
-        _, audit_report, self.masked_df = result
+        _, self.audit_report, self.masked_df = result
+        audit_report = self.audit_report
         report_text = format_audit_report(audit_report)
         report_text += f"\n\nRows processed: {len(self.masked_df)}"
         self._set_report(report_text)
         self.status_var.set("Done. Choose where to save the masked CSV.")
         self.save_button.configure(state="normal")
+        self.save_audit_button.configure(state="normal")
 
     def _save_result(self) -> None:
         if self.masked_df is None or self.input_path is None:
@@ -253,6 +260,65 @@ class PrivacyLeakApp:
 
         self.status_var.set(f"File saved: {Path(output_path).name}")
         messagebox.showinfo("Saved", "The masked CSV was saved successfully.")
+
+    def _save_audit_report(self) -> None:
+        if self.audit_report is None or self.input_path is None or self.masked_df is None:
+            return
+
+        output_path = filedialog.asksaveasfilename(
+            title="Save audit report",
+            initialdir=str(self.input_path.parent),
+            initialfile=f"{self.input_path.stem}_audit.csv",
+            defaultextension=".csv",
+            filetypes=[("CSV files", "*.csv")],
+        )
+        if not output_path:
+            return
+
+        rows = []
+        for column, info in self.audit_report.items():
+            counts = info.get("counts", {})
+            common_fields = {
+                "source_file": self.input_path.name,
+                "rows_processed": len(self.masked_df),
+                "column": str(column),
+                "hidden_leak": bool(info.get("hidden_leak", False)),
+            }
+
+            if counts:
+                for category, count in counts.items():
+                    rows.append({
+                        **common_fields,
+                        "category": category,
+                        "count": count,
+                    })
+            else:
+                rows.append({
+                    **common_fields,
+                    "category": "",
+                    "count": 0,
+                })
+
+        audit_df = pd.DataFrame(
+            rows,
+            columns=[
+                "source_file",
+                "rows_processed",
+                "column",
+                "category",
+                "count",
+                "hidden_leak",
+            ],
+        )
+
+        try:
+            audit_df.to_csv(output_path, index=False, encoding="utf-8-sig", sep=",")
+        except Exception as exc:
+            messagebox.showerror("Save error", str(exc))
+            return
+
+        self.status_var.set(f"Audit report saved: {Path(output_path).name}")
+        messagebox.showinfo("Saved", "The audit report CSV was saved successfully.")
 
     def _set_report(self, text: str) -> None:
         self.report.configure(state="normal")

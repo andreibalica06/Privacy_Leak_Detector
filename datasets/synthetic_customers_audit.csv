@@ -1,0 +1,27 @@
+﻿source_file,rows_processed,column,category,count,hidden_leak
+synthetic_customers.csv,5000,id_client,,0,False
+synthetic_customers.csv,5000,nume_familie,NAME,4809,False
+synthetic_customers.csv,5000,prenume,NAME,4895,False
+synthetic_customers.csv,5000,email,EMAIL,4821,False
+synthetic_customers.csv,5000,telefon,PHONE,4889,False
+synthetic_customers.csv,5000,cnp,CNP,4867,False
+synthetic_customers.csv,5000,serie_ci,ID_SERIES,4811,False
+synthetic_customers.csv,5000,iban,IBAN,4810,False
+synthetic_customers.csv,5000,card,CARD,4789,False
+synthetic_customers.csv,5000,ip_login,IP,4760,False
+synthetic_customers.csv,5000,oras,NAME,4821,True
+synthetic_customers.csv,5000,nume_oras,,0,False
+synthetic_customers.csv,5000,data_nasterii,BIRTH_DATE,4708,False
+synthetic_customers.csv,5000,data_pachet_livrat,,0,False
+synthetic_customers.csv,5000,info_extra,BIRTH_DATE,4849,True
+synthetic_customers.csv,5000,parola_temporara,,0,False
+synthetic_customers.csv,5000,remuneratie_neta,,0,False
+synthetic_customers.csv,5000,suma_comanda,,0,False
+synthetic_customers.csv,5000,Unnamed: 18,PHONE,2362,True
+synthetic_customers.csv,5000,Unnamed: 18,EMAIL,2426,True
+synthetic_customers.csv,5000,note_suport,EMAIL,430,True
+synthetic_customers.csv,5000,note_suport,CARD,469,True
+synthetic_customers.csv,5000,note_suport,PHONE,483,True
+synthetic_customers.csv,5000,note_suport,CNP,476,True
+synthetic_customers.csv,5000,note_suport,NAME,330,True
+synthetic_customers.csv,5000,note_suport,BIRTH_DATE,932,True
