@@ -104,7 +104,7 @@ def mask_cell_regex(value, col_info, categories_to_mask=CATEGORIES_TO_MASK):
 
     text = str(value).strip()
 
-    if col_info.get("suspicious_header"):
+    if col_info.get("suspicious_header") and "SUSPICIOUS_HEADER" in categories_to_mask:
         return FULL_MASK
 
     if col_info.get("nlp_name_mode") == "full_column" and "NAME" in categories_to_mask:

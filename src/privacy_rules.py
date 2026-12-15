@@ -42,4 +42,5 @@ CATEGORIES_TO_MASK = {
     "IBAN",
     "CARD",
     "IP",
+    "SUSPICIOUS_HEADER",
 }
