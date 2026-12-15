@@ -7,11 +7,17 @@ DAYS_IN_MONTH = {
 }
 
 
-def is_valid_card(value):
+def is_valid_card(value, strict=True):
     digits = re.sub(r"[\s-]", "", value)
-    if not digits.isdigit() or not (12 <= len(digits) <= 19):
+    if not digits.isdigit():
         return False
-    if digits[0] not in "0123456":
+
+    if not strict:
+        return 11 <= len(digits) <= 19
+
+    if not (12 <= len(digits) <= 19):
+        return False
+    if digits[0] not in "1234568":
         return False
 
     total = 0
@@ -27,7 +33,7 @@ def is_valid_card(value):
     return total % 10 == 0
 
 
-def is_valid_cnp(value):
+def is_valid_cnp(value, strict=True):
     if not value.isdigit() or len(value) != 13:
         return False
     if value[0] not in "12345678":
@@ -49,7 +55,7 @@ def is_valid_cnp(value):
     return int(value[12]) == expected_digit
 
 
-def is_valid_iban(value):
+def is_valid_iban(value, strict=True):
     iban = re.sub(r"\s+", "", value).upper()
     if len(iban) != 24 or not iban.startswith("RO"):
         return False
@@ -63,7 +69,7 @@ def is_valid_iban(value):
     return int(numeric_str) % 97 == 1
 
 
-def is_valid_ip(value):
+def is_valid_ip(value, strict=True):
     parts = value.split(".")
     if len(parts) != 4:
         return False
@@ -77,11 +83,38 @@ def is_valid_ip(value):
     return True
 
 
+def is_valid_phone(value, strict=True):
+    cleaned = re.sub(r"[\s.()-]", "", value.strip())
+    if cleaned.startswith("+40"):
+        national = cleaned[3:]
+    elif cleaned.startswith("0040"):
+        national = cleaned[4:]
+    else:
+        national = cleaned
+
+    if national.startswith("0"):
+        national = national[1:]
+    elif strict:
+        # In free text, require an explicit leading 0 or +40/0040 prefix
+        return False
+
+    return len(national) == 9 and national.isdigit() and national[0] in "237"
+
+
+def is_valid_id_series(value, strict=True):
+    if strict:
+        return bool(re.fullmatch(r"[A-Z]{2}\d{6}", value))
+    compact = re.sub(r"\s+", "", value)
+    return bool(re.fullmatch(r"[A-Za-z]{2}\d{6}", compact))
+
+
 VALIDATORS = {
     "CARD": is_valid_card,
     "CNP": is_valid_cnp,
     "IBAN": is_valid_iban,
     "IP": is_valid_ip,
+    "PHONE": is_valid_phone,
+    "ID_SERIES": is_valid_id_series,
 }
 
 
@@ -89,4 +122,4 @@ def is_valid_match(category, text, strict=True):
     validator = VALIDATORS.get(category)
     if validator is None:
         return True
-    return validator(text)
+    return validator(text, strict=strict)

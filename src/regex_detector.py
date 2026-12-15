@@ -7,6 +7,7 @@ from nlp_detector import (
     is_expected_birth_date_header,
     is_suspicious_header_nlp,
     analyze_column_nlp,
+    name_has_keyword,
 )
 
 
@@ -17,17 +18,17 @@ def is_empty_cell(value):
 
 
 def check_column_name(column_name):
-    col_lower = column_name.lower()
-    if col_lower.startswith("id_"):
+    col_lower = column_name.strip().lower()
+    if col_lower.startswith("id_") or col_lower == "id":
         return None
     for category, keywords in COLUMN_KEYWORDS.items():
-        if any(kw in col_lower for kw in keywords):
+        if any(name_has_keyword(col_lower, kw) for kw in keywords):
             return category
     return None
 
 
-def find_patterns_in_text(text, column_hint=None):
-    matched_categories = set()
+def find_regex_spans_in_text(text, column_hint=None):
+    spans = []
     claimed_spans = []
 
     ordered_categories = list(REGEX_PATTERNS.keys())
@@ -42,11 +43,16 @@ def find_patterns_in_text(text, column_hint=None):
             start, end = match.span()
             if any(not (end <= s or start >= e) for s, e in claimed_spans):
                 continue
-            if is_valid_match(category, match.group(0), strict=strict):
-                matched_categories.add(category)
+            matched_text = match.group(0)
+            if is_valid_match(category, matched_text, strict=strict):
+                spans.append((start, end, category, matched_text))
                 claimed_spans.append((start, end))
 
-    return matched_categories
+    return spans
+
+
+def find_patterns_in_text(text, column_hint=None):
+    return {category for _, _, category, _ in find_regex_spans_in_text(text, column_hint)}
 
 
 def analyze_dataframe(df):
@@ -79,7 +85,7 @@ def analyze_dataframe(df):
             if column_hint is None and is_expected_birth_date_header(col):
                 column_hint = "BIRTH_DATE"
 
-        suspicious_header = False if column_hint else is_suspicious_header_nlp(col)
+        suspicious_header = is_suspicious_header_nlp(col, keyword_only=bool(column_hint))
 
         detected_categories = list(category_counts.keys())
         has_sensitive_data = bool(detected_categories) or suspicious_header
